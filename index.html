@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BMI 健康追蹤工具｜國民健康署成人標準</title>
+  <meta name="description" content="迷你健康追蹤工具網頁，輸入身高與體重即可計算 BMI、依衛生福利部國民健康署成人標準判讀是否超標，自動儲存日期時間並繪製最近三十筆歷史趨勢圖與匯出 CSV。">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="site-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="24" height="24" fill="none">
+            <path d="M4 17.5h5.2l2.8-7 4.2 13 3.3-8.2 2.1 2.2H28" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <h1>BMI 健康追蹤</h1>
+          <p>依衛生福利部國民健康署 18 歲以上成人標準</p>
+        </div>
+      </div>
+      <div class="header-meta" id="header-meta">
+        <span class="meta-label">已儲存紀錄</span>
+        <strong class="meta-value" id="total-count">0 筆</strong>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <section class="top-grid" aria-label="輸入與判讀結果">
+        <!-- Input Card -->
+        <div class="surface-card input-card">
+          <div class="card-heading">
+            <h2>新增量測紀錄</h2>
+            <p class="card-subtitle">輸入身高與體重後按下「紀錄」，系統會自動加上目前日期與時間。</p>
+          </div>
+
+          <form id="bmi-form" novalidate>
+            <div class="field-group">
+              <label for="height-input">身高</label>
+              <div class="input-wrapper">
+                <input
+                  type="number"
+                  id="height-input"
+                  name="height"
+                  inputmode="decimal"
+                  step="0.1"
+                  min="50"
+                  max="250"
+                  placeholder="例如 170"
+                  autocomplete="off"
+                  required
+                  aria-describedby="height-error"
+                >
+                <span class="input-unit" aria-hidden="true">cm</span>
+              </div>
+              <p class="field-error" id="height-error" role="alert" aria-live="polite"></p>
+            </div>
+
+            <div class="field-group">
+              <label for="weight-input">體重</label>
+              <div class="input-wrapper">
+                <input
+                  type="number"
+                  id="weight-input"
+                  name="weight"
+                  inputmode="decimal"
+                  step="0.1"
+                  min="10"
+                  max="400"
+                  placeholder="例如 65.5"
+                  autocomplete="off"
+                  required
+                  aria-describedby="weight-error"
+                >
+                <span class="input-unit" aria-hidden="true">kg</span>
+              </div>
+              <p class="field-error" id="weight-error" role="alert" aria-live="polite"></p>
+            </div>
+
+            <button type="submit" id="record-btn" class="btn btn-primary btn-record">
+              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+                <path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+              </svg>
+              <span>紀錄</span>
+            </button>
+
+            <div class="save-feedback" id="save-feedback" role="status" aria-live="polite"></div>
+          </form>
+        </div>
+
+        <!-- Result Card -->
+        <div class="surface-card result-card" id="result-card" aria-live="polite">
+          <div class="empty-result" id="empty-result">
+            <div class="empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 40 40" width="40" height="40" fill="none">
+                <rect x="6" y="8" width="28" height="24" rx="5" stroke="currentColor" stroke-width="2"/>
+                <path d="M12 22c2-4 5-6 8-6s6 2 8 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <path d="M20 22l4.5-4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="20" cy="22" r="2" fill="currentColor"/>
+              </svg>
+            </div>
+            <h2>尚未有量測紀錄</h2>
+            <p>請在左側輸入身高與體重，按下「紀錄」即可計算 BMI 並查看是否符合國家標準。</p>
+            <div class="empty-guide">
+              <span>正常範圍</span>
+              <strong>18.5 ≦ BMI &lt; 24.0</strong>
+            </div>
+          </div>
+
+          <div class="filled-result" id="filled-result" hidden>
+            <div class="result-top">
+              <div>
+                <span class="result-eyebrow">最新 BMI 指數</span>
+                <div class="bmi-figure-row">
+                  <span class="bmi-value" id="latest-bmi">--</span>
+                  <span class="bmi-unit">kg/m²</span>
+                </div>
+              </div>
+              <div class="verdict-stack">
+                <span class="status-badge" id="latest-status-badge">--</span>
+                <span class="standard-badge" id="latest-standard-badge">--</span>
+              </div>
+            </div>
+
+            <p class="verdict-summary" id="latest-advice">--</p>
+
+            <!-- Segmented Taiwan HPA BMI Scale -->
+            <div class="bmi-scale" aria-label="BMI 國家標準量尺">
+              <div class="scale-marker" id="scale-marker" style="left: 50%;" aria-hidden="true">
+                <span class="marker-dot"></span>
+              </div>
+              <div class="scale-track">
+                <div class="scale-seg seg-under" title="體重過輕：BMI &lt; 18.5"></div>
+                <div class="scale-seg seg-normal" title="正常範圍：18.5 ≦ BMI &lt; 24"></div>
+                <div class="scale-seg seg-over" title="過重：24 ≦ BMI &lt; 27"></div>
+                <div class="scale-seg seg-obese1" title="輕度肥胖：27 ≦ BMI &lt; 30"></div>
+                <div class="scale-seg seg-obese2" title="中度肥胖：30 ≦ BMI &lt; 35"></div>
+                <div class="scale-seg seg-obese3" title="重度肥胖：BMI ≧ 35"></div>
+              </div>
+              <div class="scale-ticks" aria-hidden="true">
+                <span style="left: 0%;">14</span>
+                <span style="left: 17.3%;">18.5</span>
+                <span style="left: 38.5%;">24</span>
+                <span style="left: 50%;">27</span>
+                <span style="left: 61.5%;">30</span>
+                <span style="left: 80.8%;">35</span>
+                <span style="left: 100%;">40</span>
+              </div>
+            </div>
+
+            <div class="result-metrics">
+              <div class="metric-item">
+                <span class="metric-label">理想體重範圍</span>
+                <strong class="metric-value" id="ideal-weight-range">--</strong>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">較上次變化</span>
+                <strong class="metric-value" id="latest-delta">--</strong>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">紀錄時間</span>
+                <strong class="metric-value metric-time" id="latest-time">--</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Chart Section -->
+      <section class="surface-card chart-section" aria-label="最近三十筆歷史圖表">
+        <div class="section-header">
+          <div>
+            <h2>最近 30 筆歷史趨勢</h2>
+            <p class="section-subtitle" id="chart-subtitle">紀錄後將依時間順序繪製變化曲線，並標示正常健康範圍。</p>
+          </div>
+          <div class="chart-controls" role="group" aria-label="圖表數值切換">
+            <button type="button" id="chart-mode-bmi" class="toggle-btn is-active" aria-pressed="true">BMI</button>
+            <button type="button" id="chart-mode-weight" class="toggle-btn" aria-pressed="false">體重 (kg)</button>
+          </div>
+        </div>
+
+        <div class="chart-stage" id="chart-stage">
+          <div class="chart-empty" id="chart-empty">
+            <p>尚無足夠資料可繪製圖表，請先新增一筆身高與體重紀錄。</p>
+          </div>
+          <div class="chart-svg-wrap" id="chart-svg-wrap" hidden>
+            <svg id="history-chart" class="history-chart" role="img" aria-label="最近三十筆 BMI 歷史折線圖"></svg>
+            <div class="chart-tooltip" id="chart-tooltip" role="tooltip" hidden></div>
+          </div>
+        </div>
+
+        <div class="chart-legend" id="chart-legend">
+          <span class="legend-item"><i class="swatch swatch-band"></i><span id="legend-band-text">正常範圍 (18.5–24.0)</span></span>
+          <span class="legend-item"><i class="swatch swatch-under"></i>過輕</span>
+          <span class="legend-item"><i class="swatch swatch-normal"></i>正常</span>
+          <span class="legend-item"><i class="swatch swatch-over"></i>過重</span>
+          <span class="legend-item"><i class="swatch swatch-obese"></i>肥胖</span>
+        </div>
+      </section>
+
+      <!-- History Table Section -->
+      <section class="surface-card table-section" aria-label="最近三十筆資料列表">
+        <div class="section-header table-header">
+          <div>
+            <h2>最近 30 筆紀錄列表</h2>
+            <p class="section-subtitle" id="table-subtitle">由新至舊排列，點擊右側按鈕可匯出完整 CSV 檔案。</p>
+          </div>
+          <div class="table-actions">
+            <button type="button" id="export-csv-btn" class="btn btn-secondary" disabled>
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M10 3v9.5m0 0l-3.5-3.5M10 12.5l3.5-3.5M4 15.5v.5a1 1 0 001 1h10a1 1 0 001-1v-.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>匯出 CSV</span>
+            </button>
+            <button type="button" id="clear-all-btn" class="btn btn-ghost-danger" disabled>清除全部</button>
+          </div>
+        </div>
+
+        <div class="table-empty" id="table-empty">
+          <p>目前還沒有任何紀錄。</p>
+        </div>
+
+        <div class="table-wrap" id="table-wrap" hidden>
+          <table class="records-table">
+            <thead>
+              <tr>
+                <th scope="col">日期時間</th>
+                <th scope="col" class="num">身高 (cm)</th>
+                <th scope="col" class="num">體重 (kg)</th>
+                <th scope="col" class="num">BMI</th>
+                <th scope="col">體位判定</th>
+                <th scope="col">是否超過標準</th>
+                <th scope="col" class="action-col"><span class="sr-only">操作</span></th>
+              </tr>
+            </thead>
+            <tbody id="records-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- National Standard Reference -->
+      <section class="standard-ref" aria-label="衛生福利部國民健康署成人 BMI 標準">
+        <div class="ref-header">
+          <h2>國家標準參考（成人 18 歲以上）</h2>
+          <p>資料依據衛生福利部國民健康署公布之成人身體質量指數（BMI = 體重 kg ÷ 身高 m²）體位定義</p>
+        </div>
+        <div class="ref-grid">
+          <div class="ref-item is-under">
+            <span class="ref-label">體重過輕</span>
+            <span class="ref-range">BMI &lt; 18.5</span>
+            <span class="ref-flag">低於標準</span>
+          </div>
+          <div class="ref-item is-normal">
+            <span class="ref-label">正常範圍</span>
+            <span class="ref-range">18.5 ≦ BMI &lt; 24</span>
+            <span class="ref-flag">符合標準</span>
+          </div>
+          <div class="ref-item is-over">
+            <span class="ref-label">過重</span>
+            <span class="ref-range">24 ≦ BMI &lt; 27</span>
+            <span class="ref-flag">超過標準</span>
+          </div>
+          <div class="ref-item is-obese1">
+            <span class="ref-label">輕度肥胖</span>
+            <span class="ref-range">27 ≦ BMI &lt; 30</span>
+            <span class="ref-flag">超過標準</span>
+          </div>
+          <div class="ref-item is-obese2">
+            <span class="ref-label">中度肥胖</span>
+            <span class="ref-range">30 ≦ BMI &lt; 35</span>
+            <span class="ref-flag">超過標準</span>
+          </div>
+          <div class="ref-item is-obese3">
+            <span class="ref-label">重度肥胖</span>
+            <span class="ref-range">BMI ≧ 35</span>
+            <span class="ref-flag">超過標準</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>所有量測資料僅儲存於您的瀏覽器本機（localStorage），不會上傳至外部伺服器。18 歲以下兒童與青少年請改參考衛福部兒童及青少年生長 BMI 建議值。</p>
+    </footer>
+  </div>
+
+  <!-- Accessible Confirmation Dialog -->
+  <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
+    <div class="dialog-content">
+      <h3 id="confirm-title">確定要清除所有紀錄？</h3>
+      <p id="confirm-desc">此操作會刪除瀏覽器中儲存的全部 <strong id="confirm-count">0</strong> 筆 BMI 紀錄，且無法復原。建議先匯出 CSV 備份。</p>
+      <div class="dialog-actions">
+        <button type="button" id="confirm-cancel-btn" class="btn btn-secondary">取消</button>
+        <button type="button" id="confirm-ok-btn" class="btn btn-danger">確定清除</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
